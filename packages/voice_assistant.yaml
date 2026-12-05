@@ -1,0 +1,43 @@
+voice_assistant:
+  microphone: inp441_microphone
+  media_player: speaker_media_player_id
+
+  on_stt_vad_start:
+    - lambda: |-
+        ESP_LOGI("va_debug", "VAD detected speech; STT processing started");
+
+  on_stt_vad_end:
+    - lambda: |-
+        ESP_LOGI("va_debug", "STT processing finished");
+
+  on_stt_end:
+    - lambda: |-
+        ESP_LOGI("va_debug", "Recognized speech: %s", x.c_str());
+
+  on_intent_end:
+    - lambda: |-
+        ESP_LOGI("va_debug", "Conversation intent processing ended");
+
+  on_tts_start:
+    - lambda: |-
+        ESP_LOGI("va_debug", "Response text: %s", x.c_str());
+
+  on_end:
+    - lambda: |-
+        ESP_LOGI("va_debug", "Voice assistant run ended");
+
+  on_error:
+    - lambda: |-
+        ESP_LOGE("va_debug", "Error code=%s message=%s",
+          code.c_str(), message.c_str());
+
+button:
+  - platform: template
+    name: "Start Microphone"
+    on_press:
+      - voice_assistant.start:
+
+  - platform: template
+    name: "Stop Microphone"
+    on_press:
+      - voice_assistant.stop:

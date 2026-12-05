@@ -1,0 +1,37 @@
+i2s_audio:
+  - id: speaker_i2s
+    i2s_lrclk_pin: GPIO2
+    i2s_bclk_pin: GPIO42
+
+speaker:
+  - platform: i2s_audio
+    id: onboard_ampl_speaker
+    i2s_audio_id: speaker_i2s
+    dac_type: external
+    i2s_dout_pin: GPIO41
+    channel: mono
+    sample_rate: 48000
+  # mixer and resampler taken from here: https://github.com/agillis/esphome-modular-lvgl-buttons/blob/main/hardware/guition-esp32-jc4827w543-audio.yaml
+  - platform: mixer
+    id: mixer_speaker_id
+    output_speaker: onboard_ampl_speaker
+    source_speakers:
+      - id: announcement_spk_mixer_input
+      - id: media_spk_mixer_input
+  - platform: resampler
+    id: media_spk_resampling_input
+    output_speaker: media_spk_mixer_input
+  - platform: resampler
+    id: announcement_spk_resampling_input
+    output_speaker: announcement_spk_mixer_input
+
+media_player:
+  - platform: speaker
+    name: "Media Player"
+    id: speaker_media_player_id
+    media_pipeline:
+      speaker: media_spk_resampling_input
+      num_channels: 2
+    announcement_pipeline:
+      speaker: announcement_spk_resampling_input
+      num_channels: 1

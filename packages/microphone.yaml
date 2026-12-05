@@ -1,0 +1,39 @@
+substitutions:
+  bus_i2s_mic_sck: GPIO15
+  bus_i2s_mic_ws: GPIO7
+  bus_i2s_mic_sd: GPIO16
+
+
+sensor:
+  - platform: sound_level
+    microphone: inp441_microphone
+    passive: false
+    measurement_duration: 1s
+    peak:
+      name: "Microphone Peak"
+    rms:
+      name: "Microphone Loudness"
+
+i2s_audio:
+  # id (Optional, ID): Manually specify the ID for this I²S bus if you need multiple.
+  - id: mic_i2s
+
+    # (Required, Pin): The GPIO pin to use for the I²S LRCLK (Left/Right Clock) signal, also referred to as WS (Word Select) or FS (Frame Sync).
+    i2s_lrclk_pin: ${bus_i2s_mic_ws}
+
+    # (Optional, Pin): The GPIO pin to use for the I²S BCLK (Bit Clock) signal, also referred to as SCK (Serial Clock).
+    i2s_bclk_pin: ${bus_i2s_mic_sck}
+
+    # (Optional, Pin): The GPIO pin to use for the I²S MCLK (Master Clock) signal.
+    #i2s_mclk_pin: ?
+
+microphone:
+  - platform: i2s_audio
+    id: inp441_microphone
+    i2s_audio_id: mic_i2s
+    adc_type: external
+    i2s_din_pin: ${bus_i2s_mic_sd}
+    channel: left
+    sample_rate: 16000
+    bits_per_sample: 32bit
+    pdm: false

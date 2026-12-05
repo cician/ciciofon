@@ -1,0 +1,25 @@
+substitutions:
+  bus_i2c_sensors_sda: GPIO17
+  bus_i2c_sensors_scl: GPIO18
+  bus_i2c_sensors_address_bme680: 0x77
+
+sensor:
+  - platform: bme680
+    temperature:
+      name: "BME680 Temperature"
+      oversampling: 16x
+    pressure:
+      name: "BME680 Pressure"
+    humidity:
+      name: "BME680 Humidity"
+    gas_resistance:
+      name: "BME680 Gas Resistance"
+    address: ${bus_i2c_sensors_address_bme680}
+    i2c_id: bus_i2c_sensors
+    update_interval: 60s
+
+i2c:
+  - id: bus_i2c_sensors
+    sda: ${bus_i2c_sensors_sda}
+    scl: ${bus_i2c_sensors_scl}
+    scan: true

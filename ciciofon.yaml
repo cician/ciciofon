@@ -1,0 +1,13 @@
+packages:
+  ceiling_fan: !include packages/ceiling_fan.yaml
+  microphone: packages/microphone.yaml
+  push_button: !include packages/push_button.yaml
+  sensor_bme680: !include packages/sensor_bme680.yaml
+  speaker: !include packages/speaker.yaml
+  voice_assistant: !include packages/voice_assistant.yaml
+
+  # Base board configuration already provided with Tessera.
+  # If NOT using Tessera, include this and prototype_ui.
+  #board_jc4827W543c: !include packages/board_jc4827W543c.yaml
+  #prototype_ui: packages/prototype_ui.yaml
+

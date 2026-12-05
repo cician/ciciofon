@@ -1,0 +1,522 @@
+substitutions:
+  # Your three relay inputs from the schematic.
+  relay_k1_gpio: GPIO46
+  relay_k2_gpio: GPIO9
+  relay_k3_gpio: GPIO14
+
+  # Time to allow a relay's mechanical contacts to settle.
+  relay_settle_time: 100ms
+
+esphome:
+  on_boot:
+    # The GPIO switches below also use ALWAYS_OFF, but explicitly
+    # establish the safe initial state here.
+    # - priority: 800
+    #   then:
+    #     - switch.turn_off: relay_k3
+    #     - switch.turn_off: relay_k1
+    #     - switch.turn_off: relay_k2
+
+    - priority: -100
+      then:
+        - lambda: |-
+            id(fan_target_speed) = 0;
+            id(fan_current_speed) = -1;
+            id(fan_transitioning_to) = 0;
+            id(fan_transitioning) = false;
+
+globals:
+  # ---------------------------------------------------------------------------
+  # FAN STATE
+  #
+  # 0 = OFF
+  # 1 = LOW
+  # 2 = MEDIUM
+  # 3 = HIGH
+  # ---------------------------------------------------------------------------
+
+  # What the user currently wants.
+  - id: fan_target_speed
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+  # Last fan state that the state machine has actually completed.
+  - id: fan_current_speed
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+  # - id: fan_current_enabled
+  #   type: bool
+  #   restore_value: no
+  #   initial_value: 'false'
+
+  # True while the state machine is moving between states.
+  - id: fan_transitioning
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  - id: fan_transitioning_to
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+switch:
+  # K1
+  #
+  # GPIO1:
+  #   OFF -> K1 NC -> wire 1 connected to wire 2
+  #   ON  -> K1 NO -> wire 1 disconnected from wire 2
+  #
+  - platform: gpio
+    id: relay_k1
+    internal: true
+    pin:
+      number: ${relay_k1_gpio}
+      mode:
+        output: true
+    #restore_mode: ALWAYS_OFF
+    restore_mode: DISABLED
+
+  # K2
+  #
+  # GPIO2 selects whether L is connected through the K1/K2 network
+  # to wire 1 or wire 2.
+  #
+  - platform: gpio
+    id: relay_k2
+    internal: true
+    pin:
+      number: ${relay_k2_gpio}
+      mode:
+        output: true
+    restore_mode: DISABLED
+
+  # K3
+  #
+  # GPIO3 is the "motor enable":
+  #
+  #   OFF -> wire 3 disconnected
+  #   ON  -> wire 3 connected to L
+  #
+  - platform: gpio
+    id: relay_k3
+    internal: true
+    pin:
+      number: ${relay_k3_gpio}
+      mode:
+        output: true
+    restore_mode: DISABLED
+
+binary_sensor:
+  # ---------------------------------------------------------------------------
+  # Diagnostic state for fan control
+  # ---------------------------------------------------------------------------
+  - platform: template
+    id: sensor_fan_transitioning_sensor
+    name: "Fan - Transitioning"
+    device_class: running
+    lambda: |-
+      return id(fan_transitioning);
+
+  - platform: gpio
+    name: "Push Button"
+    id: push_button
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 10ms
+      - delayed_off: 10ms
+
+
+#sensor:
+  # # 0 = OFF
+  # # 1 = LOW
+  # # 2 = MEDIUM
+  # # 3 = HIGH
+  # #
+  # # This is mainly useful while developing/testing.
+  # - platform: template
+  #   id: sensor_fan_current_speed
+  #   name: "Fan - Current Speed"
+  #   icon: mdi:fan
+  #   accuracy_decimals: 0
+  #   unit_of_measurement: ""
+  #   update_interval: 250ms
+  #   lambda: |-
+  #     return id(fan_current_speed);
+
+  # - platform: template
+  #   id: sensor_fan_transitioning_sensor_to
+  #   name: "Fan - Transitioning into speed"
+  #   icon: mdi:fan
+  #   accuracy_decimals: 0
+  #   unit_of_measurement: ""
+  #   update_interval: 250ms
+  #   lambda: |-
+  #     return id(fan_transitioning_to);
+
+text_sensor:
+  - platform: template
+    id: sensor_fan_state
+    name: "Fan - State"
+    update_interval: 250ms
+    lambda: |-
+      switch (id(fan_current_speed)) {
+        case 0:
+          return {"OFF"};
+        case 1:
+          return {"LOW"};
+        case 2:
+          return {"MEDIUM"};
+        case 3:
+          return {"HIGH"};
+        default:
+          return {"UNKNOWN"};
+      }
+
+# ---------------------------------------------------------------------------
+# HOME ASSISTANT / LOCAL FAN ENTITY
+# ---------------------------------------------------------------------------
+#
+# speed_count: 3 gives:
+#
+#   1 = LOW
+#   2 = MEDIUM
+#   3 = HIGH
+#
+# The fan entity is the ONLY thing that should be controlled.
+# ---------------------------------------------------------------------------
+fan:
+  - platform: template
+    id: ceiling_fan
+    name: "Ceiling fan"
+    speed_count: 3
+
+    # Never restore "ON" after a reboot.
+    #
+    # The physical relay state is always initialized to:
+    #   K1 OFF
+    #   K2 OFF
+    #   K3 OFF
+    #
+    # which gives speed wiring configuration L-1-2 connected (speed HIGH) and
+    # hot wire 3 disconnected.
+    #restore_mode: ALWAYS_OFF
+    #restore_mode: RESTORE_DEFAULT_OFF
+    restore_mode: NO_RESTORE
+
+    setup_priority: -200
+
+    on_speed_set:
+      # - if:
+      #     condition:
+      #       lambda: |-
+      #         return x != id(fan_target_speed);
+      #     then:
+      # - if:
+      #     condition:
+      #       lambda: |-
+      #         return id(fan_current_enabled);
+      #     then:
+      - lambda: |-
+          id(fan_target_speed) = x;
+      - logger.log:
+          format: "Fan speed changed to %d"
+          args: [ x ]
+          # else:
+          #   - lambda: |-
+          #       id(fan_target_speed) = 0;
+          #   - logger.log:
+          #       format: "Fan speed changed to %d, while disabled"
+          #       args: [ x ]
+      - script.execute: update_fan_speed
+
+    on_turn_off:
+      - lambda: |-
+          id(fan_target_speed) = 0;
+      # - lambda: |-
+      #     id(fan_current_enabled) = false;
+      - logger.log: "Fan turned off"
+      - script.execute: update_fan_speed
+
+    on_turn_on:
+      - lambda: |-
+          id(fan_target_speed) = id(ceiling_fan).speed;
+      # - lambda: |-
+      #     id(fan_current_enabled) = true;
+      - logger.log: "Fan turned on"
+      - script.execute: update_fan_speed
+
+script:
+  # Serializes requests to the physical fan transition.
+  - id: update_fan_speed
+    # Mode queued because we need to update the fan always to the latest value set
+    # in fan component's triggers, including changes made during an ongoing asyncronous
+    # transition. Could probably use mode:reset, but I wasn't sure about what would
+    # happen with the execution of awaited perform_fan_transition. I wanted to be sure
+    # an ongoing transition is never interrupted by new updates.
+    mode: queued
+    # We only need the queue size to be 2: one running + one queued.
+    # If update_fan_speed is running (including waiting on previous transition), we want
+    # to execute once again, but if one is already in the queue, third one is not
+    # necessary because we always start perform_fan_transition with current value of
+    # fan_current_speed global set in fan component's triggers before queueing this
+    # script. It would do nothing anyway.
+    max_runs: 2  # Allow up to 2 total instances 
+    then:
+      - if:
+          condition:
+            lambda: 'return id(fan_current_speed) != id(fan_target_speed);'
+          then:
+            - logger.log: "update_fan_speed: starting transition"
+
+            - script.execute:
+                id: perform_fan_transition
+                target: !lambda 'return id(fan_target_speed);'
+
+            - logger.log: "update_fan_speed: awaiting perform_fan_transition"
+
+            # script.execute is asynchronous, so explicitly wait
+            # for the transition to finish before this queued
+            # invocation is considered complete.
+            - script.wait: perform_fan_transition
+
+            - logger.log: "update_fan_speed: transition completed"
+          else:
+            - logger.log: "update_fan_speed: fan_current_speed is already equal to fan_target_speed"
+
+
+
+  # Performs one actual physical transition of the relays controlling the ceiling fan.
+  #
+  # The script uses mode: single. It must never execute multiple times in parallel.
+  #
+  # This function controls three relays to simulate the behaviour
+  # of a K.T.E. 3089T pull chain switch ("Circuit B" variant).
+  # Spcifically designed to control 112470-3-H-20231106 ceiling fan.
+  # See https://www.fartools.com/medias/pdfs-catalogue/fp/20-PRO/112470-3-EA.pdf
+  #
+  # This is the connection table of the switch from manufacturer's site:
+  # http://kte.com.hk/product_speed_control_pull_chain_switch_3_speed_t.htm
+  #
+  # Added column "Measured" is for actual measured connections of my fan's switch,
+  # which reveal that in the OFF position internal connections remain, but the
+  # "hot wire" 3 is disconnected.
+  #
+  # Also added corresponding sped in the position column for clarity.
+  #
+  # |------------|---------|----------|
+  # | Position   | Circuit | Measured |
+  # |------------|---------|----------|
+  # | 1 (OFF)    | OFF     | L-1-2    |
+  # | 2 (HIGH)   | 3-L-1-2 | 3-L-1-2  |
+  # | 3 (MEDIUM) | 3-L-2   | 3-L-2    |
+  # | 4 (LOW)    | 3-L-1   | 3-L-1    |
+  # |------------|---------|----------|
+  #
+  # Wire 1 (Yellow) and Wire 2 (Purple) go into the capacitor.
+  # The capacitor box has two capacitors inside 0.5uF and 1.0uF.
+  # At each speed one, the other or both are connected to adjust the speeed.
+  # It's important that at least one capacitor is connected before connecting the
+  # hot wire. Connecting AC without any capacitor would damage the motor.
+  #  
+  # In the pull chain "3-L-1-2" for example means that a single elictrical node
+  # is made connecting together wires 1,2,3 and L. Basically in each position
+  # just one of the wires is disconnected.
+  #
+  # The simplest way to implement the fan control would be to just use relays
+  # as switches to interrupt the single cables. But it would rely entirely on
+  # software and ESP32 to guarantee that invalid combinations don't happen.
+  # The thing to absolutely avoid is starting the fan's motor without any capacitor.
+  #
+  # It would probably be OK to just always disconnect the hot wire (3), set
+  # the speed and then reconnect the hot wire. I decided to do that, plus
+  # additional safety layer at the wiring level.
+  
+  # One or both of wires 1 and 2 have to be connected along with L before
+  # connecting 3. To achieve this I use the fact that relays ar SPDT with
+  # normally closed/normally open connection and not just switches. By using
+  # a somewhat clever wiring on the AC side, paths from hot wire 3 can travel
+  # through multiple relays in a way to make connections similar to the pull
+  # chain switch: 3-L-1-2, 3-L-1 or 3-L-2. Always at least one capacitor.
+  # Consult the Kicad schematic, but basically:
+  # Wire 1 (Yellow/Capacitor 1) connects to COM of relay K1 and N/C of relay K2.
+  # Wire 2 (Purple/Capacitor 2) connects to N/C of relay K1 and N/O of relay K2.
+  # Wire L (White/Load) connects to COM of relay K2 and N/O of relay K3.
+  # Wire 3 (Brown/Hot wire) connect to COM of relay K3.
+  #
+  # On the software side, disconnecting 3 before setting speed is still
+  # necessary because relay switching is not instantaneous. Shit can still
+  # hit the fan and relays can fail. In particular relay K2 is a critical point
+  # of failure, but at least we have two layers of defence.
+  #
+  # To set speeds the script must thus switch relays respecting this mapping
+  # table:
+  #
+  # |-------------|-----|-----|-----|---------|
+  # | Speed       | K1  | K2  | K3  | WIRES   |
+  # |-------------|-----|-----|-----|---------|
+  # | OFF(HIGH)   | OFF | OFF | OFF |   L-1-2 |
+  # | HIGH        | OFF | OFF | ON  | 3-L-1-2 |
+  # | OFF(HIGH)   | OFF | ON  | OFF |   L-1-2 |
+  # | HIGH        | OFF | ON  | ON  | 3-L-1-2 |
+  # | OFF(LOW)    | ON  | OFF | OFF |   L-1   |
+  # | LOW         | ON  | OFF | ON  | 3-L-1   |
+  # | OFF(MEDIUM) | ON  | ON  | OFF |   L-2   |
+  # | MEDIUM      | ON  | ON  | ON  | 3-L-2   |
+  # |-------------|-----------|-----|---------|
+  # 
+  # Note that OFF and HIGH can be set by multiple combinations of relays. We can
+  # choose arbitrarily one for each.
+  #
+  # For OFF we use K1=OFF,K2=OFF,K3=OFF because
+  # it matches the behaviour of physical pull chain switch.
+  #
+  # For HIGH we use K1=OFF,K2=OFF,K3=ON because there's less switching an can the
+  # transition can happen faster.
+  # 
+  # The important invariant is:
+  #     K3 MUST BE OFF while K1/K2 are being changed.
+  #
+  # Therefore every transition is:
+  #
+  #     K3 OFF
+  #       |
+  #       v
+  #     wait
+  #       |
+  #       v
+  #     configure K1/K2
+  #       |
+  #       v
+  #     wait
+  #       |
+  #       v
+  #     K3 ON (unless target = OFF)
+  #
+  - id: perform_fan_transition
+    mode: single
+    parameters:
+      target: int
+    then:
+      - lambda: |-
+          id(fan_transitioning) = true;
+          id(fan_transitioning_to) = target;
+
+      - logger.log:
+          format: "perform_fan_transition started for target=%d"
+          args: [ target ]
+
+
+
+      # ---------------------------------------------------------------
+      # 1. Disable the motor circuit.
+      #
+      # K3 OFF means wire 3 is disconnected from L.
+      # K1/K2 can now be changed without intentionally producing
+      # one of the normal running states.
+      # ---------------------------------------------------------------
+      - logger.log: "Switching off relay_k3 to disconnect hot wire (fase)."
+      - switch.turn_off: relay_k3
+      - logger.log: "Waiting for relay K3 to settle."
+      - delay: ${relay_settle_time}
+      - logger.log: "relay_k3 should be off now"
+
+      # ---------------------------------------------------------------
+      # 2. Configure K1/K2.
+      #
+      # Your hardware truth table:
+      #
+      # TARGET       K1   K2   K3
+      #
+      # OFF          OFF  OFF  OFF
+      # LOW          ON   OFF  ON
+      # MEDIUM       ON   ON   ON
+      # HIGH         OFF  OFF  ON
+      #
+      # While this section executes, K3 is guaranteed OFF.
+      # ---------------------------------------------------------------
+
+      # OFF: K1=OFF,K2=OFF,K3=OFF
+      # Techinically it's already off with K3 OFF, but let's still set
+      # the others to known good configuration.
+      - if:
+          condition:
+            lambda: |-
+              return target == 0;
+          then:
+            - logger.log: "Transitioning to OFF"
+            - switch.turn_off: relay_k1
+            - switch.turn_off: relay_k2
+      # LOW: K1=ON,K2=OFF,K3=ON
+      - if:
+          condition:
+            lambda: |-
+              return target == 1;
+          then:
+            - logger.log: "Transitioning to LOW"
+            - switch.turn_on: relay_k1
+            - switch.turn_off: relay_k2
+      # MEDIUM: K1=ON,K2=ON,K3=ON 
+      - if:
+          condition:
+            lambda: |-
+              return target == 2;
+          then:
+            - logger.log: "Transitioning to MEDIUM"
+            - switch.turn_on: relay_k1
+            - switch.turn_on: relay_k2
+      # HIGH: K1=OFF,K2=OFF,K3=ON
+      - if:
+          condition:
+            lambda: |-
+              return target == 3;
+          then:
+            - logger.log: "Transitioning to HIGH"
+            - switch.turn_off: relay_k1
+            - switch.turn_off: relay_k2
+
+      # Let K1/K2 contacts settle.
+      - logger.log: "Waiting for relays K1 and K2 to settle."
+      - delay: ${relay_settle_time}
+
+      # ---------------------------------------------------------
+      # 5. The requested target is still the one we configured.
+      #
+      # OFF:
+      #   Leave K3 OFF.
+      #
+      # LOW/MEDIUM/HIGH:
+      #   Enable K3.
+      # ---------------------------------------------------------
+      - if:
+          condition:
+            lambda: |-
+              return target != 0;
+          then:
+            - logger.log: "Reconnecting hot wire"
+            - switch.turn_on: relay_k3
+            - logger.log: "Waiting for relay K3 to settle"
+            - delay: ${relay_settle_time}
+            - logger.log: "relay_k3 should be on now"
+          else:
+            # OFF:
+            #   Leave K3 OFF.
+            - logger.log: "Leaving relay K3 to OFF. Completed transition to OFF."
+
+      # ---------------------------------------------------------------------
+      # State machine has reached the current target.
+      # ---------------------------------------------------------------------
+      - lambda: |-
+          id(fan_transitioning) = false;
+          id(fan_transitioning_to) = -1;
+          id(fan_current_speed) = target;
+      
+      - logger.log: "perform_fan_transition finished"
