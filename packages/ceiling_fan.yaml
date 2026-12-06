@@ -7,23 +7,23 @@ substitutions:
   # Time to allow a relay's mechanical contacts to settle.
   relay_settle_time: 100ms
 
-esphome:
-  on_boot:
-    # The GPIO switches below also use ALWAYS_OFF, but explicitly
-    # establish the safe initial state here.
-    # - priority: 800
-    #   then:
-    #     - switch.turn_off: relay_k3
-    #     - switch.turn_off: relay_k1
-    #     - switch.turn_off: relay_k2
+# esphome:
+#   on_boot:
+#     # The GPIO switches below also use ALWAYS_OFF, but explicitly
+#     # establish the safe initial state here.
+#     # - priority: 800
+#     #   then:
+#     #     - switch.turn_off: relay_k3
+#     #     - switch.turn_off: relay_k1
+#     #     - switch.turn_off: relay_k2
 
-    - priority: -100
-      then:
-        - lambda: |-
-            id(fan_target_speed) = 0;
-            id(fan_current_speed) = -1;
-            id(fan_transitioning_to) = 0;
-            id(fan_transitioning) = false;
+#     - priority: -100
+#       then:
+#         - lambda: |-
+#             id(fan_target_speed) = 0;
+#             id(fan_current_speed) = -1;
+#             id(fan_transitioning_to) = 0;
+#             id(fan_transitioning) = false;
 
 globals:
   # ---------------------------------------------------------------------------
