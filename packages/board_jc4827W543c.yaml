@@ -35,7 +35,7 @@ sensor:
     update_interval: 60s
 
 i2c:
-  - id: bus_a
+  - id: touch_bus
     scan: true
     scl: 4
     sda: 8

@@ -1,0 +1,9 @@
+# Merging packages in esphome is at yaml level if I understand correctly
+# and can't merge Tessera's i2c with touch_bus because it uses simplified
+## syntax for a single object instead of a list of objects. So redefining
+# here for now. Maybe I'll make a PR later if it works.
+i2c:
+  - id: touch_bus
+    sda: GPIO8
+    scl: GPIO4
+    frequency: 400kHz
