@@ -5,7 +5,7 @@ substitutions:
   relay_k3_gpio: GPIO14
 
   # Time to allow a relay's mechanical contacts to settle.
-  relay_settle_time: 100ms
+  relay_settle_time: 200ms
 
 # esphome:
 #   on_boot:
@@ -110,16 +110,16 @@ switch:
         output: true
     restore_mode: DISABLED
 
-binary_sensor:
-  # ---------------------------------------------------------------------------
-  # Diagnostic state for fan control
-  # ---------------------------------------------------------------------------
-  - platform: template
-    id: sensor_fan_transitioning_sensor
-    name: "Fan - Transitioning"
-    device_class: running
-    lambda: |-
-      return id(fan_transitioning);
+# binary_sensor:
+#   # ---------------------------------------------------------------------------
+#   # Diagnostic state for fan control
+#   # ---------------------------------------------------------------------------
+#   - platform: template
+#     id: sensor_fan_transitioning_sensor
+#     name: "Fan - Transitioning"
+#     device_class: running
+#     lambda: |-
+#       return id(fan_transitioning);
 
 #sensor:
   # # 0 = OFF
@@ -148,24 +148,24 @@ binary_sensor:
   #   lambda: |-
   #     return id(fan_transitioning_to);
 
-text_sensor:
-  - platform: template
-    id: sensor_fan_state
-    name: "Fan - State"
-    update_interval: 250ms
-    lambda: |-
-      switch (id(fan_current_speed)) {
-        case 0:
-          return {"OFF"};
-        case 1:
-          return {"LOW"};
-        case 2:
-          return {"MEDIUM"};
-        case 3:
-          return {"HIGH"};
-        default:
-          return {"UNKNOWN"};
-      }
+# text_sensor:
+#   - platform: template
+#     id: sensor_fan_state
+#     name: "Fan - State"
+#     update_interval: 250ms
+#     lambda: |-
+#       switch (id(fan_current_speed)) {
+#         case 0:
+#           return {"OFF"};
+#         case 1:
+#           return {"LOW"};
+#         case 2:
+#           return {"MEDIUM"};
+#         case 3:
+#           return {"HIGH"};
+#         default:
+#           return {"UNKNOWN"};
+#       }
 
 # ---------------------------------------------------------------------------
 # HOME ASSISTANT / LOCAL FAN ENTITY
