@@ -131,18 +131,19 @@ lvgl:
                     id: fan_transition_label
                     text: "Fan: Ready"
 
-text_sensor:
-  - platform: template
-    id: sensor_fan_state
-    on_value:
-      then:
-      - lvgl.label.update:
-          id: fan_speed_label
-          text: !lambda |-
-            return str_sprintf("Fan speed: %s", x.c_str());
+# text_sensor:
+#   - platform: template
+#     id: sensor_fan_state
+#     on_value:
+#       then:
+#       - lvgl.label.update:
+#           id: fan_speed_label
+#           text: !lambda |-
+#             return str_sprintf("Fan speed: %s", x.c_str());
 
 sensor:
-  - temperature:
+  - id: !extend sensor_bme680
+    temperature:
       on_value:
         then:
           - lvgl.label.update:

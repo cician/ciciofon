@@ -5,6 +5,7 @@ substitutions:
 
 sensor:
   - platform: bme680
+    id: sensor_bme680
     temperature:
       name: "BME680 Temperature"
       oversampling: 16x
