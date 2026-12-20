@@ -76,13 +76,6 @@ touchscreen:
       swap_xy: false
       mirror_x: true
       mirror_y: true
-    on_release: # added from https://github.com/koosoli/ESPHomeDesigner/blob/0d82d6763c36b23cfd153d44126d8cd2b7d09425/custom_components/esphome_designer/frontend/hardware/guition-esp32-jc4827w543.yaml#L4
-      - if:
-          condition: lvgl.is_paused
-          then:
-            - lvgl.resume:
-            - lvgl.widget.redraw:
-            - light.turn_on: display_backlight
     update_interval: 20ms
     address: 0x5D
     display: board_display
