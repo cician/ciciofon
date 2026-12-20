@@ -2,6 +2,10 @@
 # Definition: definitions/boards/guition_jc4827543c/manifest.yaml
 
 # Partially based on https://github.com/agillis/esphome-modular-lvgl-buttons/blob/main/hardware/guition-esp32-jc4827w543.yaml
+# and on https://github.com/MaxGramser/homeassistant_espscreen/pull/261
+
+substitutions:
+  BACKLIGHT_FREQUENCY: "5000Hz"
 
 esp32:
   variant: esp32s3
@@ -10,13 +14,18 @@ esp32:
     #log_level: DEBUG
     advanced:
       execute_from_psram: true
+  flash_size: 4MB
+  cpu_frequency: 240MHz
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
 
 output:
   - platform: ledc
     frequency: 1000Hz
     id: gpio_backlight_pwm
-    pin:
-      number: 1
+    pin: GPIO1
+    frequency: ${BACKLIGHT_FREQUENCY}
 
 light:
   - platform: monochromatic
@@ -37,8 +46,9 @@ sensor:
 i2c:
   - id: touch_bus
     scan: true
-    scl: 4
-    sda: 8
+    scl: GPIO4
+    sda: GPIO8
+    frequency: 400kHz
 
 psram:
   mode: octal
@@ -50,8 +60,8 @@ preferences:
 
 touchscreen:
   - platform: gt911
-    id: my_touchscreen
-    i2c_id: bus_a
+    id: board_touchscreen
+    i2c_id: touch_bus
     interrupt_pin:
       number: 3
       ignore_strapping_warning: true
@@ -67,6 +77,9 @@ touchscreen:
             - lvgl.resume:
             - lvgl.widget.redraw:
             - light.turn_on: display_backlight
+    update_interval: 20ms
+    address: 0x5D
+    display: board_display
 
 # -------------------------------------------
 # Display NV3041A
@@ -75,11 +88,12 @@ spi:
   id: quad_spi
   type: quad
   clk_pin: GPIO47
-  data_pins: [21, 48, 40, 39]
+  data_pins: [GPIO21, GPIO48, GPIO40, GPIO39]
 
 display:
   - platform: qspi_dbi
-    id: my_display
+    id: board_display
+    spi_id: quad_spi
     update_interval: never
     auto_clear_enabled: false
     model: CUSTOM
