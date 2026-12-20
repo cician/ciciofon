@@ -9,6 +9,6 @@ packages:
 
   # Base board configuration already provided with Tessera.
   # If NOT using Tessera, include this and prototype_ui.
-  #board_jc4827W543c: !include packages/board_jc4827W543c.yaml
-  #prototype_ui: packages/prototype_ui.yaml
+  board_jc4827W543c: !include packages/board_jc4827W543c.yaml
+  prototype_ui: packages/prototype_ui.yaml
 
