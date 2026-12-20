@@ -5,6 +5,13 @@
 # and on https://github.com/MaxGramser/homeassistant_espscreen/pull/261
 
 substitutions:
+  # NB: modular-lvgl-buttons uses 1000Hz, Tessera uses 5000Hz.
+  # I can't find any official info of good recommended values.
+  # This may have implications for switching noise. Other than battery
+  # life, but I'm not planning to power it with battery.
+  # There's a sort of guide on Aliexpress mentioning:
+  # <<Add a 10µF ceramic capacitor across VCC and GND pins to suppress 
+  # switching noise from the backlight PWM circuit.>>
   BACKLIGHT_FREQUENCY: "5000Hz"
 
 esp32:
@@ -22,7 +29,6 @@ logger:
 
 output:
   - platform: ledc
-    frequency: 1000Hz
     id: gpio_backlight_pwm
     pin: GPIO1
     frequency: ${BACKLIGHT_FREQUENCY}
